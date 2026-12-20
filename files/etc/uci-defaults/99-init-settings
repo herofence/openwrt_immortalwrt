@@ -11,10 +11,13 @@ case "$(uci -q get luci.main.lang)" in
         ;;
 esac
 
-# 主题：首次安装或该项为空时写入 argon
-if [ ! -f /etc/config/luci ] || [ -z "$(uci -q get luci.main.mediaurlbase)" ]; then
-    uci set luci.main.mediaurlbase='/luci-static/argon'
-fi
+# 主题：luci-base 默认值为 /luci-static/bootstrap，需显式改为 argon。
+# 用户已选其它主题时不覆盖。
+case "$(uci -q get luci.main.mediaurlbase)" in
+    ""|/luci-static/bootstrap)
+        uci set luci.main.mediaurlbase='/luci-static/argon'
+        ;;
+esac
 
 uci commit luci
 
