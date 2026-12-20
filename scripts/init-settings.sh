@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # LuCI 首次启动初始化：固定中文界面与 argon 主题。
-# 与 scripts/init-settings.sh 保持一致，可手动执行用于排障。
+# 与 files/etc/uci-defaults/99-init-settings 保持一致，可手动执行用于排障。
 # 升级保留配置时，不覆盖用户已显式选择的语言或主题。
 
 # 语言：仅在未设置或为 auto 时写入
@@ -11,10 +11,13 @@ case "$(uci -q get luci.main.lang)" in
         ;;
 esac
 
-# 主题：首次安装或该项为空时写入 argon
-if [ ! -f /etc/config/luci ] || [ -z "$(uci -q get luci.main.mediaurlbase)" ]; then
-    uci set luci.main.mediaurlbase='/luci-static/argon'
-fi
+# 主题：luci-base 默认值为 /luci-static/bootstrap，需显式改为 argon。
+# 用户已选其它主题时不覆盖。
+case "$(uci -q get luci.main.mediaurlbase)" in
+    ""|/luci-static/bootstrap)
+        uci set luci.main.mediaurlbase='/luci-static/argon'
+        ;;
+esac
 
 uci commit luci
 

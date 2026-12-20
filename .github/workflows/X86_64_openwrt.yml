@@ -90,6 +90,9 @@ jobs:
         run: |
           chmod +x $DIY_P1_SH
           cd openwrt
+          # 将仓库 files/ 合入源码 files/，使 uci-defaults 随固件打包
+          mkdir -p files
+          cp -a "$GITHUB_WORKSPACE/files/." files/
           [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ] && cp "$GITHUB_WORKSPACE/$CONFIG_FILE" .config
           bash $GITHUB_WORKSPACE/$DIY_P1_SH
           bash $GITHUB_WORKSPACE/$THEME_SETTING_SH
