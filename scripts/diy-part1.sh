@@ -20,6 +20,7 @@ git clone --depth=1 https://github.com/esirplayground/luci-app-poweroff
 git clone --depth=1 https://github.com/Jason6111/luci-app-netdata
 git clone --depth=1 https://github.com/pymumu/luci-app-smartdns
 git clone --depth=1 https://github.com/vernesong/OpenClash.git
+git clone https://github.com/kenzok78/luci-app-adguardhome.git package/luci-app-adguardhome
 popd
 
 # x86 型号只显示 CPU 型号
