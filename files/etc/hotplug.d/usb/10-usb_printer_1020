@@ -1,15 +1,32 @@
 #!/bin/sh
-set -e
+set -eu
 # the path where you put the .dl file
 FIRMWARE=/etc/sihp1020.dl
-# your printer device path, view the photo in the article
-DEVICE=/dev/usb/lp0
 # debug log file
 LOGFILE=/tmp/hp1020
+LOCKFILE=/tmp/.sihp1020.flashed
 
-if [ "$PRODUCT" = "3f0/2b17/100" -a "$ACTION" = "bind" -a "$DEVTYPE" = "usb_device" ]; then
-    echo "$(date): USB printer binded. Trying to upload firmware..." >> $LOGFILE
-    cat $FIRMWARE > $DEVICE
-    echo "$(date): Success. Done." >> $LOGFILE
-    exit
+if [ "${PRODUCT:-}" = "3f0/2b17/100" ] && [ "${ACTION:-}" = "bind" ] && [ "${DEVTYPE:-}" = "usb_device" ]; then
+    [ -f "$LOCKFILE" ] && exit 0
+
+    case "${DEVNAME:-}" in
+        /dev/usb/lp*) DEVICE="$DEVNAME" ;;
+        *)            DEVICE=/dev/usb/lp0 ;;
+    esac
+
+    # 等待内核创建打印机节点（最多 5 秒）
+    i=0
+    while [ ! -w "$DEVICE" ] && [ "$i" -lt 5 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+
+    echo "$(date): USB printer binded. Trying to upload firmware to $DEVICE..." >> "$LOGFILE"
+    if cat "$FIRMWARE" > "$DEVICE" 2>> "$LOGFILE"; then
+        echo "$(date): Success. Done." >> "$LOGFILE"
+        touch "$LOCKFILE"
+    else
+        echo "$(date): Failed to upload firmware to $DEVICE" >> "$LOGFILE"
+        exit 1
+    fi
 fi
