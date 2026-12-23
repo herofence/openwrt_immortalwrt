@@ -55,7 +55,6 @@ jobs:
           haskell: true
           large-packages: true
           docker-images: true
-          # 保留上一步创建的 swap，避免编译时 OOM
           swap-storage: false
 
       - name: 初始化编译环境
