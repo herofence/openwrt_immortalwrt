@@ -29,7 +29,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: 容量设置
         uses: easimon/maximize-build-space@bb67daa4a202a2ea017b6410ea1f07da0c9a0251 # v9
