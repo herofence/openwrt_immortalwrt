@@ -1,13 +1,6 @@
 #!/bin/bash
-# 阶段一：下载第三方插件包并打不依赖 feeds 的基础补丁
-# 执行时机：git clone 主源码之后、./scripts/feeds update -a 之前
-# 工作目录：OpenWrt 源码根目录
-set -euo pipefail
 
-# 先克隆到临时目录，再按真正的 OpenWrt 包目录放平到 package/community/
-# OpenWrt 只扫描 package/*/Makefile 与 package/feeds/*/*/Makefile，
-# 像 vernesong/OpenClash/luci-app-openclash、gdy666/luci-app-lucky/{lucky,luci-app-lucky}
-# 这类多包/子目录仓库必须放平，否则完全不会被编译
+set -euo pipefail
 SRC_DIR="/tmp/immortalwrt-community-src"
 rm -rf "$SRC_DIR"
 mkdir -p "$SRC_DIR"
@@ -36,7 +29,6 @@ for pkg_dir in "$SRC_DIR"/*/ "$SRC_DIR"/*/*/; do
 done
 rm -rf "$SRC_DIR"
 
-# 关键第三方包存在性校验（尽早失败，避免编译到一半才发现缺包）
 for mk in \
     package/community/luci-theme-argon/Makefile \
     package/community/luci-app-adguardhome/Makefile \
@@ -53,8 +45,6 @@ if [ -f "$SYSCTL_CONF" ]; then
         echo 'net.netfilter.nf_conntrack_max=65535' >> "$SYSCTL_CONF"
 fi
 
-# 修改版本号展示：ImmortalWrt master 使用 %R 占位符，直接替换模板行，
-# 避免 VERSION_SED_SCRIPT 再把它覆盖回上游 REVISION
 date_version=$(date +"%y.%m.%d")
 OPENWRT_RELEASE="package/base-files/files/etc/openwrt_release"
 if [ -f "$OPENWRT_RELEASE" ]; then
