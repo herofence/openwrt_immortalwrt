@@ -1,7 +1,4 @@
 #!/bin/bash
-# 阶段二：feeds 安装完成后的补丁
-# 执行时机：./scripts/feeds update -a && ./scripts/feeds install -a 之后
-# 工作目录：OpenWrt 源码根目录
 set -euo pipefail
 
 # 0. 移除 Rust 包避免 LLVM 编译问题（编译错误修复）
@@ -13,7 +10,6 @@ fi
 echo "Rust 包已移除"
 
 # 1. 修复 iStore 前端界面显示英文的问题（必须在 feeds update/install 之后执行）
-# 注意：istore 是 feed，路径为 feeds/istore/...，不是 package/istore/...
 ISTORE_I18N_MK="feeds/istore/luci/luci-app-store/src/Makefile"
 [ -f "$ISTORE_I18N_MK" ] || { echo "ERROR: $ISTORE_I18N_MK not found" >&2; exit 1; }
 sed -i 's|$(wildcard ${CURDIR}/po/$(lang)/\*.po)|$(wildcard ${CURDIR}/po/$(call LuciPoDir,$(lang))/*.po)|' "$ISTORE_I18N_MK"
