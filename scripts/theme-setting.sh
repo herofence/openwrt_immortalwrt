@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# 定义路径（argon 由 diy-part1.sh 放平到 package/community/luci-theme-argon）
+# 定义路径
 ARGON_THEME_DIR="package/community/luci-theme-argon"
 SOURCE_BG="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}/background.jpg"
 TARGET_BG="$ARGON_THEME_DIR/htdocs/luci-static/argon/background/background.jpg"
