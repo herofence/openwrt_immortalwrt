@@ -1,5 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+
 sudo apt update -qq
-sudo apt full-upgrade -qq -y
+sudo apt upgrade -qq -y
 # 删除 ack，修改 libgmp3-dev 和 gnutls-dev
 sudo apt install -y antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
 bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib g++-multilib \

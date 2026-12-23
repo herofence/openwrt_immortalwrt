@@ -3,8 +3,15 @@ name: immortalwrt_x86_64
 on:
   workflow_dispatch:
   schedule:
-  # 每周四 5:00执行一次
+    # 每周四 05:00（北京时间）= UTC 周三 21:00
     - cron: 0 21 * * WED
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
@@ -25,7 +32,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: 容量设置
-        uses: easimon/maximize-build-space@master
+        uses: easimon/maximize-build-space@bb67daa4a202a2ea017b6410ea1f07da0c9a0251 # v9
         with:
           root-reserve-mb: 512
           swap-size-mb: 1024
@@ -40,7 +47,7 @@ jobs:
           fetch-depth: 0
 
       - name: 清理磁盘空间
-        uses: jlumbroso/free-disk-space@main
+        uses: jlumbroso/free-disk-space@3f13feab2962a87273d379ebc36ea159527e6cc9 # v1.3.2
         with:
           tool-cache: false
           android: true
@@ -48,7 +55,8 @@ jobs:
           haskell: true
           large-packages: true
           docker-images: true
-          swap-storage: true
+          # 保留上一步创建的 swap，避免编译时 OOM
+          swap-storage: false
 
       - name: 初始化编译环境
         env:
@@ -56,8 +64,8 @@ jobs:
         run: |
           sudo docker image prune --all --force
           sudo rm -f /usr/local/bin/runc
-          chmod +x $ENV_SH
-          bash $ENV_SH
+          chmod +x "$ENV_SH"
+          bash "$ENV_SH"
           sudo -E apt-get -qq autoremove --purge > /dev/null
           sudo -E apt-get -qq clean > /dev/null
           sudo timedatectl set-timezone "$TZ"
@@ -66,57 +74,57 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          chmod +x $SYSTEM_INFO
-          $GITHUB_WORKSPACE/$SYSTEM_INFO
+          chmod +x "$SYSTEM_INFO"
+          "$GITHUB_WORKSPACE/$SYSTEM_INFO"
 
       - name: 下载源码
         run: |
-          git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+          set -euo pipefail
+          git clone --depth 1 "$REPO_URL" -b "$REPO_BRANCH" openwrt
           cd openwrt
-          echo 'src-git istore https://github.com/linkease/istore;main' >> feeds.conf.default
+          # linkease/istore 已迁移至 istoreos/istore
+          echo 'src-git istore https://github.com/istoreos/istore;main' >> feeds.conf.default
           echo 'src-git nas https://github.com/linkease/nas-packages.git;master' >> feeds.conf.default
           echo 'src-git nas_luci https://github.com/linkease/nas-packages-luci.git;main' >> feeds.conf.default
-          echo "OPENWRT_PATH=$PWD" >> $GITHUB_ENV
-          COMMIT_AUTHOR=$(git show -s --date=short --format="作者: %an" 2>/dev/null || echo "作者: 未知")
-          echo "COMMIT_AUTHOR=$COMMIT_AUTHOR" >> $GITHUB_ENV
-          COMMIT_DATE=$(git show -s --date=short --format="时间: %ci" 2>/dev/null || echo "时间: 未知")
-          echo "COMMIT_DATE=$COMMIT_DATE" >> $GITHUB_ENV
-          COMMIT_MESSAGE=$(git show -s --date=short --format="内容: %s" 2>/dev/null || echo "内容: 未知")
-          echo "COMMIT_MESSAGE=$COMMIT_MESSAGE" >> $GITHUB_ENV
-          COMMIT_HASH=$(git show -s --date=short --format="hash: %H" 2>/dev/null || echo "hash: 未知")
-          echo "COMMIT_HASH=$COMMIT_HASH" >> $GITHUB_ENV
+          echo "OPENWRT_PATH=$PWD" >> "$GITHUB_ENV"
+          COMMIT_DATE=$(git show -s --format="时间: %ci" 2>/dev/null || echo "时间: 未知")
+          echo "COMMIT_DATE=$COMMIT_DATE" >> "$GITHUB_ENV"
+          COMMIT_MESSAGE=$(git show -s --format="内容: %s" 2>/dev/null || echo "内容: 未知")
+          echo "COMMIT_MESSAGE=$COMMIT_MESSAGE" >> "$GITHUB_ENV"
+          COMMIT_HASH=$(git show -s --format="hash: %H" 2>/dev/null || echo "hash: 未知")
+          echo "COMMIT_HASH=$COMMIT_HASH" >> "$GITHUB_ENV"
 
       - name: 加载自定义软件源
         run: |
-          chmod +x $DIY_P1_SH
+          set -euo pipefail
+          chmod +x "$DIY_P1_SH"
           cd openwrt
-          # 将仓库 files/ 合入源码 files/，使 uci-defaults 随固件打包
+          # 将仓库 files/ 合入源码 files/，使 uci-defaults、sihp1020.dl 随固件打包
           mkdir -p files
           cp -a "$GITHUB_WORKSPACE/files/." files/
-          [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ] && cp "$GITHUB_WORKSPACE/$CONFIG_FILE" .config
-          bash $GITHUB_WORKSPACE/$DIY_P1_SH
-          bash $GITHUB_WORKSPACE/$THEME_SETTING_SH
-          bash $GITHUB_WORKSPACE/$PRESET_CLASH_SH amd64
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}          
+          bash "$GITHUB_WORKSPACE/$DIY_P1_SH"
 
       - name: 更新和安装源
         working-directory: ./openwrt
         run: |
+          set -euo pipefail
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
       - name: 加载自定义配置
         run: |
           set -euo pipefail
-          cp $CONFIG_FILE openwrt/.config
-          chmod +x $DIY_P2_SH
+          cp "$GITHUB_WORKSPACE/$CONFIG_FILE" openwrt/.config
+          chmod +x "$DIY_P2_SH" "$THEME_SETTING_SH" "$PRESET_CLASH_SH"
           cd openwrt
+          bash "$GITHUB_WORKSPACE/$THEME_SETTING_SH"
+          bash "$GITHUB_WORKSPACE/$PRESET_CLASH_SH" amd64
           "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
       - name: 更新软件源
         id: package
         run: |
+          set -euo pipefail
           cd openwrt
           make defconfig
           make download -j$(nproc)
@@ -126,35 +134,40 @@ jobs:
       - name: 编译固件
         id: compile
         run: |
+          set -euo pipefail
           cd openwrt
           export GO111MODULE=on
           export GOPROXY=https://goproxy.cn,direct
           export GOTOOLCHAIN=auto
           echo -e "$(nproc) thread compile"
           make -j$(nproc) || make -j1 V=s
-          echo "date1=$(date +'%Y.%m.%d')" >> $GITHUB_ENV
-          echo "date2=$(date "+%Y年%m月%d日")" >> $GITHUB_ENV
-          echo "status=success" >> $GITHUB_OUTPUT
-          DEVICE_TARGET=$(cat .config | grep CONFIG_TARGET_BOARD | awk -F '"' '{print $2}' 2>/dev/null || echo "x86")
-          echo "DEVICE_TARGET=$DEVICE_TARGET" >> $GITHUB_ENV
-          DEVICE_SUBTARGET=$(cat .config | grep CONFIG_TARGET_SUBTARGET | awk -F '"' '{print $2}' 2>/dev/null || echo "64")
-          echo "DEVICE_SUBTARGET=$DEVICE_SUBTARGET" >> $GITHUB_ENV
-          KERNEL_VER=$(cat bin/targets/${DEVICE_TARGET}/${DEVICE_SUBTARGET}/*.manifest 2>/dev/null | grep ^kernel | head -1 | cut -d- -f2 | tr -d ' ' || echo "未知")
-          echo "KERNEL_VER=$KERNEL_VER" >> $GITHUB_ENV
+          echo "date1=$(date +'%Y.%m.%d')" >> "$GITHUB_ENV"
+          echo "date2=$(date "+%Y年%m月%d日")" >> "$GITHUB_ENV"
+          echo "status=success" >> "$GITHUB_OUTPUT"
+          DEVICE_TARGET=$(grep '^CONFIG_TARGET_BOARD=' .config | awk -F '"' '{print $2}' || true)
+          [ -n "$DEVICE_TARGET" ] || DEVICE_TARGET="x86"
+          echo "DEVICE_TARGET=$DEVICE_TARGET" >> "$GITHUB_ENV"
+          DEVICE_SUBTARGET=$(grep '^CONFIG_TARGET_SUBTARGET=' .config | awk -F '"' '{print $2}' || true)
+          [ -n "$DEVICE_SUBTARGET" ] || DEVICE_SUBTARGET="64"
+          echo "DEVICE_SUBTARGET=$DEVICE_SUBTARGET" >> "$GITHUB_ENV"
+          KERNEL_VER=$(grep -h '^kernel ' bin/targets/${DEVICE_TARGET}/${DEVICE_SUBTARGET}/*.manifest 2>/dev/null | head -1 | awk '{print $3}' | cut -d- -f1 || true)
+          [ -n "$KERNEL_VER" ] || KERNEL_VER="未知"
+          echo "KERNEL_VER=$KERNEL_VER" >> "$GITHUB_ENV"
 
       - name: 整理文件
         id: organize
         if: ${{ env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
         run: |
-          cd openwrt/bin/targets/${{ env.DEVICE_TARGET }}/${{ env.DEVICE_SUBTARGET }}
+          set -euo pipefail
+          cd "openwrt/bin/targets/${DEVICE_TARGET}/${DEVICE_SUBTARGET}"
           [ -f "$OPENWRT_PATH/.config" ] && cp "$OPENWRT_PATH/.config" build.config
           cat << EOF > config.buildinfo
-          CONFIG_TARGET_BOARD=${{ env.DEVICE_TARGET }}
-          CONFIG_TARGET_SUBTARGET=${{ env.DEVICE_SUBTARGET }}
-          CONFIG_KERNEL_VERSION=${{ env.KERNEL_VER }}
-          CONFIG_REPO_URL=${{ env.REPO_URL }}
-          CONFIG_REPO_BRANCH=${{ env.REPO_BRANCH }}
-          CONFIG_BUILD_DATE=${{ env.date1 }}
+          CONFIG_TARGET_BOARD=${DEVICE_TARGET}
+          CONFIG_TARGET_SUBTARGET=${DEVICE_SUBTARGET}
+          CONFIG_KERNEL_VERSION=${KERNEL_VER}
+          CONFIG_REPO_URL=${REPO_URL}
+          CONFIG_REPO_BRANCH=${REPO_BRANCH}
+          CONFIG_BUILD_DATE=${date1}
           CONFIG_BUILD_NUMBER=${{ github.run_number }}
           CONFIG_RANDOM_CODE=${{ github.run_number }}
           EOF
@@ -163,8 +176,8 @@ jobs:
           rm -f *rootfs.tar.gz *.json sha256sums *.manifest
           echo "最终保留的文件："
           ls -lah
-          echo "FIRMWARE=$PWD" >> $GITHUB_ENV
-          echo "status=success" >> $GITHUB_OUTPUT
+          echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
+          echo "status=success" >> "$GITHUB_OUTPUT"
 
       - name: 上传固件
         uses: actions/upload-artifact@v4
@@ -177,32 +190,29 @@ jobs:
         id: tag
         if: env.UPLOAD_RELEASE == 'true' && !cancelled()
         run: |
-          echo "release_tag=${{ env.date1 }}_build${{ github.run_number }}" >> $GITHUB_OUTPUT
-          # 生成新格式的发布名称（immortalwrt-YYYY.MM.DD-HHMM）
-          RELEASE_NAME="immortalwrt-${{ env.date1 }}-$(date +%H%M)"
-          echo "RELEASE_NAME=$RELEASE_NAME" >> $GITHUB_ENV
+          set -euo pipefail
+          echo "release_tag=${date1}_build${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          RELEASE_NAME="immortalwrt-${date1}-$(date +%H%M)"
+          echo "RELEASE_NAME=$RELEASE_NAME" >> "$GITHUB_ENV"
 
-          # 将提交时间转换为北京时间（从 COMMIT_DATE 中提取原始时间）
           COMMIT_RAW=$(echo "$COMMIT_DATE" | sed 's/^时间: //')
-          COMMIT_BJ=$(TZ=Asia/Shanghai date -d "$COMMIT_RAW" "+%Y-%m-%d %H:%M:%S")
-          # 固定作者为 herofence
-          COMMIT_AUTHOR_FIXED="herofence"
+          COMMIT_BJ=$(TZ=Asia/Shanghai date -d "$COMMIT_RAW" "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo "$COMMIT_RAW")
 
           cat << EOF > release.txt
           - 🏪固件信息
-          - 🙏固件包含：Openclash、IPV6、打印机驱动、Zerotier、EasyTier、Docker、Lucky、Istore
-          - 📱平台架构: ${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}
-          - 🐳固件源码: ${{ env.REPO_URL }}
-          - 📁源码分支: ${{ env.REPO_BRANCH }}
-          - 📝内核版本: ${{ env.KERNEL_VER }}
+          - 🙏固件包含：OpenClash、AdGuardHome、IPV6、打印机驱动、Zerotier、EasyTier、Docker、Lucky、iStore
+          - 📱平台架构: ${DEVICE_TARGET}-${DEVICE_SUBTARGET}
+          - 🐳固件源码: ${REPO_URL}
+          - 📁源码分支: ${REPO_BRANCH}
+          - 📝内核版本: ${KERNEL_VER}
           - 📥默认地址: 192.168.2.1
           - 🛠️默认密码: password
-          - 👩‍🏭固件编译前最后一次[主源码](${{ env.REPO_URL }}) 更新记录
-          - 📺时间: $COMMIT_BJ
-          - 🚀${{ env.COMMIT_MESSAGE }}
-          - ✅${{ env.COMMIT_HASH }}
+          - 👩‍🏭固件编译前最后一次[主源码](${REPO_URL}) 更新记录
+          - 📺时间: ${COMMIT_BJ}
+          - 🚀${COMMIT_MESSAGE}
+          - ✅${COMMIT_HASH}
           EOF
-          echo "status=success" >> $GITHUB_OUTPUT
+          echo "status=success" >> "$GITHUB_OUTPUT"
 
       - name: 发布说明
         uses: softprops/action-gh-release@v2
