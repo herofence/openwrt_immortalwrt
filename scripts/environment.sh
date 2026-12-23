@@ -3,7 +3,6 @@ set -euo pipefail
 
 sudo apt update -qq
 sudo apt upgrade -qq -y
-# 删除 ack，修改 libgmp3-dev 和 gnutls-dev
 sudo apt install -y antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
 bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib g++-multilib \
 git libgnutls28-dev gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev libgmp-dev \

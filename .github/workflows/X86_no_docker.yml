@@ -142,7 +142,6 @@ jobs:
           echo -e "$(nproc) thread compile"
           make -j$(nproc) || make -j1 V=s
           echo "date1=$(date +'%Y.%m.%d')" >> "$GITHUB_ENV"
-          echo "date2=$(date "+%Y年%m月%d日")" >> "$GITHUB_ENV"
           echo "status=success" >> "$GITHUB_OUTPUT"
           DEVICE_TARGET=$(grep '^CONFIG_TARGET_BOARD=' .config | awk -F '"' '{print $2}' || true)
           [ -n "$DEVICE_TARGET" ] || DEVICE_TARGET="x86"
@@ -169,7 +168,6 @@ jobs:
           CONFIG_REPO_BRANCH=${REPO_BRANCH}
           CONFIG_BUILD_DATE=${date1}
           CONFIG_BUILD_NUMBER=${{ github.run_number }}
-          CONFIG_RANDOM_CODE=${{ github.run_number }}
           EOF
           echo "清理不需要的文件..."
           rm -rf packages

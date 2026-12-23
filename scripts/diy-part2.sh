@@ -43,11 +43,7 @@ for mk in \
     [ -f "$mk" ] || { echo "ERROR: $mk not found" >&2; exit 1; }
 done
 
-# 3. 修改 feeds 中的时间格式（仅文本文件）
-find feeds/luci/ \( -name '*.lua' -o -name '*.htm' -o -name '*.js' \) \
-    -exec sed -i 's/os.date("%c")/os.date("%Y-%m-%d %H:%M:%S")/g' {} + 2>/dev/null || true
-
-# 4. 修改默认 IP 与主机名（ImmortalWrt master 默认主机名为 ImmortalWrt，不是 OpenWrt）
+# 3. 修改默认 IP 与主机名（ImmortalWrt master 默认主机名为 ImmortalWrt，不是 OpenWrt）
 CONFIG_GENERATE="package/base-files/files/bin/config_generate"
 sed -i 's/192\.168\.1\.1/192.168.2.1/g' "$CONFIG_GENERATE"
 sed -i "s/set system\.@system\[-1\]\.hostname='ImmortalWrt'/set system.@system[-1].hostname='herofence'/" "$CONFIG_GENERATE"

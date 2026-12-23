@@ -46,15 +46,6 @@ for mk in \
     [ -f "$mk" ] || { echo "ERROR: $mk not found" >&2; exit 1; }
 done
 
-# 取消主题默认配置覆盖（仅处理文本文件，避免对二进制资源执行 sed）
-find package/community/luci-theme-* -type f \
-    \( -name '*.lua' -o -name '*.htm' -o -name '*.js' -o -name '*.css' \) \
-    -exec sed -i '/set luci.main.mediaurlbase/d' {} + 2>/dev/null || true
-
-# 修改本地时间格式（仅针对 autocore 的页面模板）
-find package/ -path "*/autocore/files/*/index.htm" \
-    -exec sed -i 's#os.date()#os.date("%Y-%m-%d %H:%M:%S") .. " " .. translate(os.date("%A"))#g' {} + 2>/dev/null || true
-
 # 最大连接数修改为 65535（ImmortalWrt master 的 sysctl.conf 无旧注释串，直接追加）
 SYSCTL_CONF="package/base-files/files/etc/sysctl.conf"
 if [ -f "$SYSCTL_CONF" ]; then
