@@ -1,18 +1,5 @@
 #!/bin/bash
 # 预置 OpenClash 内核到固件
-#
-# 由 .github/workflows/X86_64_openwrt.yml / X86_no_docker.yml 调用：
-#   $GITHUB_WORKSPACE/scripts/preset-clash-core.sh amd64
-# 参数 $1 为架构（如 amd64），脚本在 OpenWrt 源码根目录执行。
-#
-# 内核写入 files/etc/openclash/core/clash_meta，
-# 打包后对应固件中的 /etc/openclash/core/clash_meta。
-#
-# 内核类型由环境变量 CLASH_CORE_TYPE 选择：
-#   meta  - Mihomo / Meta 内核（默认，来源 master/meta）
-#   smart - OpenClash 智能内核（来源 master/smart）
-# 两者在 OpenClash 中都对应 clash_meta 这一个文件，只能二选一。
-
 set -euo pipefail
 
 ARCH="${1:-amd64}"
